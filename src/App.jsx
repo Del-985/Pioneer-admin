@@ -5,6 +5,7 @@ import { CompanySelector } from './components/CompanySelector.jsx';
 import { useAuth } from './context/AuthContext.jsx';
 import { useCompany } from './context/CompanyContext.jsx';
 import { FinancialDashboardPage } from './features/FinancialDashboardPage.jsx';
+import { ScoutPage } from './features/ScoutPage.jsx';
 import { EmployeesPage } from './features/EmployeesPage.jsx';
 import { FieldOperationsPage } from './features/FieldOperationsPage.jsx';
 import { PayrollPage } from './features/PayrollPage.jsx';
@@ -525,6 +526,7 @@ function AdminShell() {
   if (selectedCompany) companyNavItems.splice(0, 0,
     { to: '/employees', label: 'Employees', key: 'employee_management' },
     { to: '/field', label: 'Field Operations', key: 'field_operations' },
+    { to: '/scout', label: 'Scout', key: 'scout' },
     { to: '/payroll/hours', label: 'Payroll', key: 'payroll' });
 
   const userLabel = user?.displayName || user?.email || 'Pioneer user';
@@ -625,6 +627,7 @@ function AdminShell() {
             <Route path="/users" element={<UsersPage />} />
             <Route path="/employees" element={<EmployeesPage />} />
             <Route path="/field" element={<FieldOperationsPage />} />
+            <Route path="/scout" element={selectedCompany ? <ScoutPage key={selectedCompany.id} unit={selectedCompany} /> : <Navigate to="/companies" replace />} />
             <Route path="/payroll" element={<Navigate to="/payroll/hours" replace />} />
             <Route path="/payroll/:section" element={<PayrollPage />} />
             <Route path="/account" element={<AccountPage />} />

@@ -110,3 +110,20 @@ not external/manual opening wages or official returns. Reversed CSV rows are lab
 and excluded from totals. External tax activity records retain agency filing/payment
 confirmations; Pioneer does not file/remit. Employee-portal display, automatic paid-YTD
 withholding, official returns, corrections/reissue and Books reconciliation remain.
+
+## Mobile Admin 0.1 — installable shared application
+
+Pioneer Admin remains separate from Scout. The phone interface uses exactly the
+same React routes, feature registry, company context, authentication and backend
+authorization as desktop, with mobile navigation, a complete workspace menu,
+safe-area spacing and touch-oriented controls. No new runtime dependencies.
+
+On iOS, open https://admin.pioneerlegacyworks.com in Safari, use Share → Add to
+Home Screen, then launch Pioneer Admin. On Android, use the browser's Install
+or Add to Home Screen action. The deployed application supplies updates without
+an APK or IPA reinstall. This is an installed web app, not a signed native binary.
+No offline caching, service worker, embedded credentials or alternate authentication
+is introduced. Network access is required; existing server authorization applies.
+Desktop placeholders (estimates and invoices) are still placeholders on mobile.
+The mobile browser uses native system upload/download affordances; real iOS and
+Android device validation of every administrative workflow is still required.

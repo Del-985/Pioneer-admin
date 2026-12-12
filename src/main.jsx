@@ -8,6 +8,7 @@ import './styles.css';
 import './management.css';
 import './features.css';
 import './schedule.css';
+import './mobile.css';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

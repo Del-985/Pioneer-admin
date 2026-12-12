@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "Pioneer Admin",
+  "short_name": "Pioneer Admin",
+  "description": "Pioneer Legacy Works administration",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6f3ec",
+  "theme_color": "#14263d",
+  "icons": [
+    {
+      "src": "/admin-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

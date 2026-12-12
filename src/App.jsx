@@ -34,7 +34,7 @@ function LoadingScreen() {
     <div className="auth-screen">
       <div className="auth-card auth-card-compact">
         <div className="brand-block auth-brand">
-          <span className="brand-mark">P</span>
+          <span className="brand-mark" style={{ background: '#fff', padding: 3, boxSizing: 'border-box' }}><img src={import.meta.env.BASE_URL + 'pioneer-brand.svg'} alt="" aria-hidden="true" style={{ display: 'block', width: '100%', height: '100%', objectFit: 'contain' }} /></span>
           <div>
             <strong>Pioneer</strong>
             <span>Administration</span>
@@ -71,7 +71,7 @@ function LoginPage() {
     <div className="auth-screen">
       <form className="auth-card" onSubmit={handleSubmit}>
         <div className="brand-block auth-brand">
-          <span className="brand-mark">P</span>
+          <span className="brand-mark" style={{ background: '#fff', padding: 3, boxSizing: 'border-box' }}><img src={import.meta.env.BASE_URL + 'pioneer-brand.svg'} alt="" aria-hidden="true" style={{ display: 'block', width: '100%', height: '100%', objectFit: 'contain' }} /></span>
           <div>
             <strong>Pioneer</strong>
             <span>Administration</span>
@@ -538,7 +538,7 @@ function AdminShell() {
       <aside className="sidebar">
         <div className="sidebar-header">
           <NavLink className="brand-block sidebar-brand" to="/dashboard" aria-label="Pioneer Administration dashboard">
-            <span className="brand-mark">P</span>
+            <span className="brand-mark" style={{ background: '#fff', padding: 3, boxSizing: 'border-box' }}><img src={import.meta.env.BASE_URL + 'pioneer-brand.svg'} alt="" aria-hidden="true" style={{ display: 'block', width: '100%', height: '100%', objectFit: 'contain' }} /></span>
             <span className="brand-copy">
               <strong>Pioneer</strong>
               <span>Administration</span>

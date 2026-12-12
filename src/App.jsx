@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { CompanyFeaturesPanel } from './components/CompanyFeaturesPanel.jsx';
-import { MobileNavigation } from './components/MobileNavigation.jsx';
 import { CompanySelector } from './components/CompanySelector.jsx';
 import { useAuth } from './context/AuthContext.jsx';
 import { useCompany } from './context/CompanyContext.jsx';
@@ -638,7 +637,6 @@ function AdminShell() {
           </Routes>
         </div>
       </main>
-      <MobileNavigation platformItems={platformNavItems} companyItems={companyNavItems} workspaceName={workspaceName} userLabel={userLabel} logout={logout} />
     </div>
   );
 }

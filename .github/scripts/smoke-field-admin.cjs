@@ -614,34 +614,6 @@ async function run(){
   if(!page.url().endsWith('/payroll/filings'))throw new Error('Filing deep link lost');
   console.log('PASS: employer filing preparation, reconciliation, open-quarter restriction and worksheet export');
 
-  // Exercise the actual shared admin routes at phone size after desktop checks.
-  await page.setViewportSize({width:393,height:852});
-  const shortcuts=page.getByRole('navigation',{name:'Mobile shortcuts'});
-  await shortcuts.waitFor();
-  if(await page.getByRole('navigation',{name:'Admin navigation',exact:true}).isVisible())throw new Error('Desktop sidebar still visible on mobile');
-  const menuButton=shortcuts.getByRole('button',{name:'Menu'});
-  await menuButton.click();
-  const menu=page.getByRole('dialog',{name:'Pioneer Admin'});
-  await menu.waitFor();
-  for(const label of ['Dashboard','Companies','Users','Account','System','Employees','Field Operations','Scout','Payroll']){
-    if(!await menu.getByRole('link',{name:label,exact:true}).isVisible())throw new Error('Missing mobile route: '+label);
-  }
-  await menu.getByRole('link',{name:'Companies',exact:true}).click();
-  await page.getByRole('heading',{name:'Companies',exact:true}).waitFor();
-  if(await menu.isVisible())throw new Error('Mobile menu failed to close after navigation');
-  await menuButton.click();
-  await menu.getByRole('button',{name:'Close menu'}).click();
-  if(await menu.isVisible())throw new Error('Mobile close failed');
-  await shortcuts.getByRole('link',{name:'Payroll',exact:true}).click();
-  await page.waitForURL('**/payroll/hours');
-  await menuButton.click();
-  await menu.getByRole('link',{name:'Account',exact:true}).click();
-  await page.getByRole('heading',{name:'Account settings'}).waitFor();
-  if(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+1))throw new Error('Mobile account page overflows horizontally');
-  const manifest=await page.request.get(origin+'/manifest.webmanifest');
-  if(!manifest.ok()||(await manifest.json()).display!=='standalone')throw new Error('Missing standalone mobile manifest');
-  console.log('PASS: mobile navigation, shared routes, phone layout and install manifest');
-
   if(errors.length)throw new Error('Uncaught errors: '+errors.join('\n'));
   console.log('PASS: Admin field v0.2 authenticated smoke test');
  }finally{

@@ -1,3 +1,4 @@
+import AuthenticatorSettings from './features/AuthenticatorSettings.jsx';
 import { useEffect, useState } from 'react';
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { CompanyFeaturesPanel } from './components/CompanyFeaturesPanel.jsx';
@@ -477,6 +478,7 @@ function AccountPage() {
         {success && <p className="form-success">{success}</p>}
         <button className="primary-button" type="submit" disabled={submitting}>{submitting ? 'Changing password…' : 'Change password'}</button>
       </form>
+      <AuthenticatorSettings />
     </section>
   );
 }

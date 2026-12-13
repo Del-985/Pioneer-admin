@@ -39,12 +39,12 @@ export function AuthProvider({ children }) {
     refreshSession();
   }, []);
 
-  async function login(email, password) {
+  async function login(email, password, otp, rememberDevice = false, deviceName = '') {
     setError('');
 
     await apiRequest('/api/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, ...(otp ? { otp } : {}), ...(rememberDevice ? { rememberDevice, deviceName: deviceName.trim() || 'Remembered Browser' } : {}) }),
     });
 
     try {

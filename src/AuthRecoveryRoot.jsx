@@ -21,6 +21,10 @@ function RecoveryLoginPage() {
   const { login, error: connectionError } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [mfa, setMfa] = useState(false);
+  const [otp, setOtp] = useState('');
+  const [rememberDevice, setRememberDevice] = useState(false);
+  const [deviceName, setDeviceName] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
@@ -30,8 +34,9 @@ function RecoveryLoginPage() {
     setError('');
 
     try {
-      await login(email, password);
+      await login(email, password, otp, rememberDevice, deviceName);
     } catch (loginError) {
+      if (loginError?.code === 'MFA_REQUIRED' || loginError?.code === 'MFA_INVALID') setMfa(true);
       setError(loginError instanceof Error ? loginError.message : 'Unable to sign in.');
     } finally {
       setSubmitting(false);
@@ -72,6 +77,13 @@ function RecoveryLoginPage() {
           required
         />
 
+        {mfa && <>
+          <label className="field-label" htmlFor="authenticator-code">Authenticator or Recovery Code</label>
+          <input id="authenticator-code" autoComplete="one-time-code" autoCapitalize="none" spellCheck={false} value={otp} onChange={e=>setOtp(e.target.value)} pattern="([0-9]{6}|[a-fA-F0-9]{32})" required maxLength={32}/>
+          <label style={{display:'flex',gap:8,alignItems:'center'}}><input type="checkbox" checked={rememberDevice} onChange={e=>setRememberDevice(e.target.checked)}/> Remember This Browser for 30 Days</label>
+          {rememberDevice && <><label className="field-label" htmlFor="device-name">Device Name</label><input id="device-name" value={deviceName} onChange={e=>setDeviceName(e.target.value)} maxLength={100} placeholder="Work Laptop"/></>}
+          <small>Only remember a private device. Recovery codes do not create device trust.</small>
+        </>}
         {(error || connectionError) && <p className="form-error">{error || connectionError}</p>}
 
         <button className="primary-button" type="submit" disabled={submitting}>

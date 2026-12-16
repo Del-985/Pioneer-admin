@@ -18,7 +18,7 @@ function percentBps(value,max=500){
  return result>=0&&result<=max?result:null;
 }
 const emptyElection=()=>({
- employeeId:'',effectiveOn:'2026-10-01',w4FormYear:'2026',
+ employeeId:'',effectiveOn:'',w4FormYear:'',
  federalExempt:false,ohioExtra:'0',federalStatus:'single',federalTwoJobs:false,federalStep3Credits:'0',
  federalStep4aIncome:'0',federalStep4bDeductions:'0',federalStep4cExtra:'0',
  ohioIt4Exemptions:'0',schoolDistrictCode:'none',schoolDistrictBasis:'none',
@@ -47,6 +47,7 @@ export default function PayrollTax({businessUnitId,employees=[]}){
  const [detail,setDetail]=useState(null);
  const [election,setElection]=useState(emptyElection);
  const [opening,setOpening]=useState(emptyOpening);
+ const [knownMinimum,setKnownMinimum]=useState(null);
  const [reimbursementReview,setReimbursementReview]=useState(false);
  const [notes,setNotes]=useState('');
  const [payDate,setPayDate]=useState('');
@@ -64,6 +65,9 @@ export default function PayrollTax({businessUnitId,employees=[]}){
   runs.some(run=>run.id===r.runId&&run.status!=='void')),[native,runs]);
  const chosen=eligible.find(x=>x.runId===runId);
  const current=taxes.find(x=>x.runId===runId&&x.status!=='void');
+ const selectedPayDate=detail?.payDate||payDate;
+ const payYear=selectedPayDate.slice(0,4)||'pay-date year';
+ const candidate=payYear==='2027';
  const openingsForRun=openings.filter(o=>o.payDate===(detail?.payDate||payDate));
  const reload=useCallback(async()=>{
   const [r,n,t,e]=await Promise.all([
@@ -157,6 +161,25 @@ export default function PayrollTax({businessUnitId,employees=[]}){
    base+'/tax/elections',{method:'POST',body:JSON.stringify(payload)}));
   if(success)setElection(emptyElection());
  }
+ async function loadKnownMinimum(){
+  const employeeId=opening.employeeId, actualPayDate=selectedPayDate;
+  if(!runId||!employeeId||!actualPayDate)return;
+  setBusy('Load known paid wages');setError('');setNotice('');setKnownMinimum(null);
+  try{
+   const result=await apiRequest(base+'/runs/'+runId+'/tax/known-wages?payDate='+encodeURIComponent(actualPayDate));
+   const row=result.data?.find(item=>item.employeeId===employeeId&&item.payDate===actualPayDate);
+   if(!row)throw Error('Known wage evidence is unavailable for this employee.');
+   if(row.hasLaterPayments)throw Error('Later payments exist for this employee. Reconcile the year before backdating payroll.');
+   setKnownMinimum(row);
+   setOpening(prev=>prev.employeeId!==employeeId?prev:{...prev,
+    priorSocialSecurityWages:(Math.max(cents(prev.priorSocialSecurityWages)??0,row.priorSocialSecurityWagesCents)/100).toFixed(2),
+    priorMedicareWages:(Math.max(cents(prev.priorMedicareWages)??0,row.priorMedicareWagesCents)/100).toFixed(2),
+    priorFutaWages:(Math.max(cents(prev.priorFutaWages)??0,row.priorFutaWagesCents)/100).toFixed(2),
+    priorOhioUiWages:(Math.max(cents(prev.priorOhioUiWages)??0,row.priorOhioUiWagesCents)/100).toFixed(2),
+    legalEmployerOnly:false,verifiedFromPayrollRecords:false,recordReference:''});
+   setNotice('Known Pioneer-recorded wage minimums loaded. Review external payroll and verify all four totals before saving.');
+  }catch(e){setError(errText(e));}finally{setBusy('');}
+ }
  async function saveOpening(event){
   event.preventDefault();
   if(!runId)return;
@@ -204,11 +227,12 @@ export default function PayrollTax({businessUnitId,employees=[]}){
   }));
  }
  function set(field,value){setElection(prev=>({...prev,[field]:value}));}
- useEffect(()=>{setPayDate('');setOpening(emptyOpening());setRegularVerified(false);setReimbursementReview(false);},[runId]);
+ useEffect(()=>{setPayDate('');setOpening(emptyOpening());setKnownMinimum(null);setRegularVerified(false);setReimbursementReview(false);setRatesVerified(false);setOhioUiRate('');setFutaRate('');setEmployerEvidence('');},[runId]);
+ useEffect(()=>{setKnownMinimum(null);},[runId,selectedPayDate,opening.employeeId]);
  const readOnly=!!busy||loading;
  return <section className="payroll-tax-workspace">
   <header className="section-heading-row">
-   <div><h2>2026 Payroll Tax Withholding</h2>
+   <div><h2>Payroll Tax Withholding</h2>
     <p className="section-subtitle">Review verified W-4 and Ohio IT-4 elections,
       prior wages, withholding estimates, and projected pay for Pioneer's employees.</p></div>
    <button className="secondary-button compact-button" type="button"
@@ -219,9 +243,7 @@ export default function PayrollTax({businessUnitId,employees=[]}){
    2026 federal, FICA, Ohio withholding effective August 1, Toledo, and verified
    traditional and earned-income school districts are supported for weekly/biweekly registers.
    All employees must reside in Ohio and all work must be Toledo-taxable.
-   Actual pay dates must fall in August–December 2026. Employer FUTA and Ohio
-   unemployment costs require verified rates and wage history. Payments,
-   payroll deposits, official pay statements and tax filing are not implemented.
+   2026 paydays are supported from August onwards. 2027 is a gated, draft-only review candidate: approval and payment recording are blocked. Employer FUTA and Ohio unemployment costs require current-year verified rates and wage history. No bank payment, deposit, or tax filing is initiated here.
    Projected net is NOT a final payable amount.
   </p>
   {error&&<p role="alert" className="form-error section-error">{error}</p>}
@@ -229,7 +251,7 @@ export default function PayrollTax({businessUnitId,employees=[]}){
   <div className="management-card payroll-tax-step">
    <h3>1. Select Approved Native Earnings</h3>
    <label className="field-label">Payroll Register
-    <select aria-label="Tax payroll register" value={runId} onChange={e=>setRunId(e.target.value)}>
+    <select aria-label="Tax payroll register" disabled={readOnly} value={runId} onChange={e=>setRunId(e.target.value)}>
      <option value="">Select an approved native payroll</option>
      {eligible.map(item=><option key={item.id} value={item.runId}>
       {item.periodStart} – {item.periodEnd} · {money(item.grossWagesCents)} gross
@@ -251,9 +273,10 @@ export default function PayrollTax({businessUnitId,employees=[]}){
     Changing payday requires a fresh prior-wage verification.</p>
    <label className="field-label">Actual Pay Date
     <input type="date" required min={chosen.periodEnd>'2026-08-01'?chosen.periodEnd:'2026-08-01'}
-     max="2026-12-31" value={current?(detail?.payDate||''):payDate} disabled={!!current||readOnly}
-     onChange={e=>{setPayDate(e.target.value);setOpening(emptyOpening());}}/>
+     max="2027-12-31" value={current?(detail?.payDate||''):payDate} disabled={!!current||readOnly}
+     onChange={e=>{setPayDate(e.target.value);setOpening(emptyOpening());setKnownMinimum(null);setRatesVerified(false);setRegularVerified(false);setReimbursementReview(false);setOhioUiRate('');setFutaRate('');setEmployerEvidence('');}}/>
    </label>
+   {candidate&&<p className="payroll-caution">2027 candidate: draft preview only when enabled by the backend; not approved or payable.</p>}
    {current&&!detail?.payDate&&<p>Older calculations have no verified payday. Void an older draft and prepare it again.</p>}
   </div>}
   {chosen&&<div className="management-card payroll-tax-step">
@@ -276,7 +299,7 @@ export default function PayrollTax({businessUnitId,employees=[]}){
        onChange={e=>set('effectiveOn',e.target.value)}/>
      </label>
      <label className="field-label">Signed W-4 Form Year
-      <input required type="number" min="2020" max="2026" step="1"
+      <input required type="number" min="2020" max="2027" step="1"
        value={election.w4FormYear} onChange={e=>set('w4FormYear',e.target.value)}/>
      </label>
      <label className="field-label">Federal W-4 Filing Status
@@ -334,7 +357,7 @@ export default function PayrollTax({businessUnitId,employees=[]}){
     <label className="payroll-tax-checkbox">
      <input type="checkbox" checked={election.federalExempt}
       onChange={e=>set('federalExempt',e.target.checked)}/>
-     Signed 2026 W-4 claims exemption from federal income tax (steps 2–4 must be blank/zero)
+     Signed current-year W-4 claims exemption from federal income tax (steps 2–4 must be blank/zero)
     </label>
     <label className="payroll-tax-checkbox">
      <input type="checkbox" checked={election.federalTwoJobs}
@@ -393,17 +416,18 @@ export default function PayrollTax({businessUnitId,employees=[]}){
     <div className="payroll-tax-form-grid">
      <label className="field-label">Employee
       <select required value={opening.employeeId}
-       onChange={e=>setOpening(p=>({...p,employeeId:e.target.value}))}>
+       disabled={readOnly} onChange={e=>{setOpening({...emptyOpening(),employeeId:e.target.value});setKnownMinimum(null);}}>
        <option value="">Select employee</option>
        {employees.map(e=><option key={e.id} value={e.id}>{e.displayName}</option>)}
       </select>
      </label>
-     <label className="field-label">Prior 2026 Social Security Wages ($)
+     <button type="button" className="secondary-button" disabled={readOnly||!opening.employeeId||!selectedPayDate||current?.status==='approved'} onClick={loadKnownMinimum}>Load Known Paid Wage Minimums</button>
+     <label className="field-label">Prior {payYear} Social Security Wages ($)
       <input required type="number" min="0" step=".01"
        value={opening.priorSocialSecurityWages}
        onChange={e=>setOpening(p=>({...p,priorSocialSecurityWages:e.target.value}))}/>
      </label>
-     <label className="field-label">Prior 2026 Medicare Wages ($)
+     <label className="field-label">Prior {payYear} Medicare Wages ($)
       <input required type="number" min="0" step=".01"
        value={opening.priorMedicareWages}
        onChange={e=>setOpening(p=>({...p,priorMedicareWages:e.target.value}))}/>
@@ -422,7 +446,7 @@ export default function PayrollTax({businessUnitId,employees=[]}){
     <label className="payroll-tax-checkbox">
      <input type="checkbox" checked={opening.legalEmployerOnly}
       onChange={e=>setOpening(p=>({...p,legalEmployerOnly:e.target.checked}))}/>
-     These are only this legal employer’s wages paid in 2026 before the selected payment
+     These are only this legal employer’s wages paid in the selected pay-date calendar year before this payment
     </label>
     <label className="payroll-tax-checkbox">
      <input type="checkbox" checked={opening.verifiedFromPayrollRecords}
@@ -431,13 +455,14 @@ export default function PayrollTax({businessUnitId,employees=[]}){
     </label>
     <label className="field-label">Prior Wage Evidence Reference
      <input required minLength={12} maxLength={240} value={opening.recordReference}
-      placeholder="2026 payroll register or signed wage-history documentation"
+      placeholder="Payroll register or signed wage-history documentation"
       onChange={e=>setOpening(p=>({...p,recordReference:e.target.value}))}/>
     </label>
     <button type="submit" className="primary-button" disabled={readOnly||
      !(detail?.payDate||payDate)||current?.status==='approved'||!opening.legalEmployerOnly||!opening.employeeId||!opening.verifiedFromPayrollRecords||
      opening.recordReference.trim().length<12}>
      Save Verified Prior Wages</button>
+   {knownMinimum&&<p className="payroll-caution">Known Pioneer-recorded prior gross: {money(knownMinimum.knownRecordedGrossCents)}. Not a complete wage history; verify outside payroll, any unlinked employee records and all four taxable wage bases separately.</p>}
    </form>
    {!!openingsForRun.length&&<div className="table-wrap"><table className="feature-table">
     <thead><tr><th>Employee</th><th>Prior Social Security Wages</th>
@@ -461,7 +486,7 @@ export default function PayrollTax({businessUnitId,employees=[]}){
       onChange={e=>{setFutaRate(e.target.value);setRatesVerified(false);}}/>
     </label>
    </div>
-   <p className="table-secondary">Use the total rate on Pioneer's 2026 Ohio notice, including applicable fees.
+   <p className="table-secondary">Use the total rate on Pioneer's notice for the selected pay-date year, including applicable fees.
     FUTA is 6% before credit; use 0.6% only when the full credit is supported.
     Reduced or late state-tax credits require review. Employer costs never reduce employee net pay.</p>
    <label className="field-label">Rate Notice and FUTA Credit Evidence Reference
@@ -470,7 +495,7 @@ export default function PayrollTax({businessUnitId,employees=[]}){
    </label>
    <label className="payroll-tax-checkbox">
     <input type="checkbox" checked={ratesVerified} onChange={e=>setRatesVerified(e.target.checked)}/>
-    I verified the employer's assigned Ohio rate, FUTA liability and credit eligibility for 2026
+    I verified the employer's assigned Ohio rate, FUTA liability and credit eligibility for the selected pay-date year
    </label>
    <label className="payroll-tax-checkbox">
     <input type="checkbox" checked={regularVerified} onChange={e=>setRegularVerified(e.target.checked)}/>
@@ -494,7 +519,7 @@ export default function PayrollTax({businessUnitId,employees=[]}){
      placeholder="Known tax and payroll assumptions requiring review"/>
    </label>
    <button type="button" className="primary-button" disabled={readOnly||!payDate||!ratesVerified||!regularVerified||employerEvidence.trim().length<12}
-    onClick={prepare}>Prepare Withholding Draft</button>
+    onClick={prepare}>{candidate?'Prepare 2027 Candidate Draft':'Prepare Withholding Draft'}</button>
   </div>}
   {detail&&<div className="management-card payroll-tax-step">
    <h3>4. Tax Withholding &amp; Projected Pay Review</h3>
@@ -504,7 +529,8 @@ export default function PayrollTax({businessUnitId,employees=[]}){
     are disabled. No deposit, journal settlement, payroll tax payment, or
     government return is submitted by approving this page.
    </p>
-   <p>Payday: <strong>{detail.payDate||'Not recorded (legacy estimate)'}</strong></p>
+   <p>Payday: <strong>{detail.payDate||'Not recorded (legacy estimate)'}</strong> · Rules: {detail.taxRuleVersion||'Legacy'}</p>
+   {candidate&&<p className="payroll-caution">2027 candidate draft. Approval remains disabled pending independent production-rule validation. Void this draft before recalculating with released rules.</p>}
    <div className="payroll-tax-totals">
     <TaxAmount label="Gross Wages" value={detail.grossCents}/>
     <TaxAmount label="Federal Income" value={detail.federalIncomeCents}/>
@@ -539,7 +565,7 @@ export default function PayrollTax({businessUnitId,employees=[]}){
     </tr>)}</tbody>
    </table></div>
    {detail.status==='draft'&&<>
-    <button type="button" className="primary-button" disabled={readOnly}
+    <button type="button" className="primary-button" disabled={readOnly||candidate}
      onClick={approve}>Approve Tax Estimate — No Payment</button>
     <label className="field-label">Reason for Voiding Draft
      <textarea rows={2} minLength={12} maxLength={1000} value={voidReason}
@@ -557,7 +583,7 @@ export default function PayrollTax({businessUnitId,employees=[]}){
   </div>}
   <p className="table-secondary">
    Rules: <a target="_blank" rel="noopener noreferrer" href="https://www.irs.gov/publications/p15t">
-   2026 IRS Publication 15-T</a>, <a target="_blank" rel="noopener noreferrer"
+   IRS Publication 15-T</a>, <a target="_blank" rel="noopener noreferrer"
    href="https://tax.ohio.gov/business/employer-withholding">Ohio withholding</a>,
    and <a target="_blank" rel="noopener noreferrer" href="https://toledo.oh.gov/pay-taxes">
    Toledo taxation</a>. Tax profiles are transcribed references to signed documents,

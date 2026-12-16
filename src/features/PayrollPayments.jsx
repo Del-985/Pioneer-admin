@@ -1,3 +1,4 @@
+import PayrollSettlement from './PayrollSettlement.jsx';
 import PayrollTaxRecords from './PayrollTaxRecords.jsx';
 import {useEffect,useState} from 'react';
 import {apiRequest} from '../lib/api.js';
@@ -17,6 +18,7 @@ export default function PayrollPayments({businessUnitId}){
  const [requestKey,setRequestKey]=useState(()=>crypto.randomUUID());
  const [year,setYear]=useState('2026'),[quarter,setQuarter]=useState(''),[report,setReport]=useState(null);
  const [reversal,setReversal]=useState(null),[reason,setReason]=useState(''),[reversalEvidence,setReversalEvidence]=useState(''),[returned,setReturned]=useState(false);
+ const [settlementPayment,setSettlementPayment]=useState(null);
  const [reverseKey,setReverseKey]=useState(()=>crypto.randomUUID());
  async function reload(){const [t,p]=await Promise.all([apiRequest(base+'/tax/calculations'),apiRequest(base+'/payments')]);setTaxes(t.data.filter(x=>x.status==='approved'));setPayments(p.data);}
  useEffect(()=>{let active=true;Promise.all([apiRequest(base+'/tax/calculations'),apiRequest(base+'/payments')]).then(([t,p])=>{if(active){setTaxes(t.data.filter(x=>x.status==='approved'));setPayments(p.data);}}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;};},[base]);
@@ -61,8 +63,11 @@ export default function PayrollPayments({businessUnitId}){
   </form>
   <h2>Payment History</h2>{!payments.length&&<p>No payments have been recorded.</p>}
   {payments.map(p=><article key={p.id} className="payment-record"><h3>{p.statement.employeeName} · {money(p.netPaidCents)}</h3><p>{p.payDate} · {p.method.replaceAll('_',' ')} · {p.reference} · {p.status==='reversed'?'Reversed':'Recorded Paid'}</p>
+   <p>Books Settlement: {p.booksSettlementStatus==='posted'?'Posted':p.booksSettlementStatus==='reversed'?'Reversed':'Not Posted'}{p.status==='reversed'&&p.booksSettlementStatus==='posted'?' — Reconcile reversal in Books':''}</p>
+   <button type="button" disabled={busy} onClick={()=>setSettlementPayment(p.id)}>Review Books Settlement</button>
    <button type="button" disabled={busy} onClick={()=>statement(p.id)}>Download Printable Statement</button>{p.status!=='reversed'&&<button type="button" disabled={busy} onClick={()=>{setReversal(p);setReason('');setReversalEvidence('');setReturned(false);setReverseKey(crypto.randomUUID());}}>Reverse Record</button>}
    {p.status==='reversed'&&<p>{p.reversalReason}</p>}</article>)}
+  {settlementPayment&&<PayrollSettlement key={base+settlementPayment} base={base} paymentId={settlementPayment} onClose={()=>setSettlementPayment(null)} onPosted={async()=>{await reload();setSettlementPayment(null);setNotice('Reviewed settlement posted to Books. No funds were moved or taxes remitted.');}}/>}
   {reversal&&<form className="payment-form" onSubmit={e=>{e.preventDefault();act(async()=>{await apiRequest(base+'/payments/'+reversal.id+'/reverse',{method:'POST',body:JSON.stringify({requestKey:reverseKey,reason,evidenceReference:reversalEvidence,fullPaymentVoidedOrReturned:returned})});setReversal(null);await reload();setReport(null);setNotice('Reversal recorded. No funds were moved. Reconcile Books and any filed returns separately.');});}}>
    <h3>Reverse {reversal.statement.employeeName} · {money(reversal.netPaidCents)}</h3><p>Use only for a fully voided or returned payment. This keeps the original record and blocks reissue from the same payroll.</p>
    <label>Reason<textarea value={reason} onChange={e=>setReason(e.target.value)} minLength={12} required disabled={busy}/></label>

@@ -174,11 +174,23 @@ async function run(){
      statement:{employeeName:'Worker One',employeeAddress:d.employeeAddress}});
     response={data:recordedPayments[0]};
    }
+   else if(path.endsWith('/payroll/payments/payment-one/settlement')){
+    if(request.method()==='POST'){
+     const d=JSON.parse(request.postData());
+     if(!d.verifiedAccounts||!d.verifiedNotAlreadyPosted||d.accounts.cash!=='cash-account'||d.accounts.federalPayrollTax!=='tax-account'||d.evidenceReference.length<12)throw new Error('Settlement missing verified accounts or evidence');
+     recordedPayments[0].booksSettlementStatus='posted';
+     response={data:{journalId:'settlement-journal',status:'posted',bankTransferInitiated:false}};
+    }else response={data:{employeeName:'Worker One',payDate:'2026-10-09',canPost:!recordedPayments[0].booksSettlementStatus,blockers:[],lines:[
+     {role:'grossWagesPayable',label:'Release accrued gross wages',fixedAccountId:liabilityId,accountType:'liability',debitCents:13500,creditCents:0},
+     {role:'cash',label:'Actual net wages paid',accountType:'asset',debitCents:0,creditCents:10433},
+     {role:'federalPayrollTax',label:'Federal income, Social Security and Medicare payable',accountType:'liability',debitCents:0,creditCents:3067}],
+     accounts:[{id:liabilityId,code:'2150',name:'Gross Wages Payable',accountType:'liability'},{id:'cash-account',code:'1010',name:'Payroll Cash',accountType:'asset'},{id:'tax-account',code:'2160',name:'Tax Liability',accountType:'liability'}]}};
+   }
    else if(path.endsWith('/payroll/payments/payment-one/statement'))response={data:{filename:'pay-statement.html',html:'<!doctype html><h1>Pay Statement</h1>'}};
    else if(path.endsWith('/payroll/tax/elections')){
      if(request.method()==='POST'){
        const input=JSON.parse(request.postData()||'{}');
-       if(!input.signedFederalW4OnFile||!input.signedOhioIt4OnFile||
+       if(input.w4FormYear!==2026||!input.signedFederalW4OnFile||!input.signedOhioIt4OnFile||
          !input.verifiedSchoolDistrict||!input.toledoWorkplaceConfirmed)
          throw new Error('Unverified tax election was submitted');
        taxElections.push({id:'19191919-1919-4191-8191-191919191919',
@@ -188,6 +200,9 @@ async function run(){
    }
    else if(path.endsWith('/payroll/tax/calculations'))
      response={data:taxPhase?[taxDetails()]:[]};
+   else if(path.endsWith('/payroll/runs/'+payrollId+'/tax/known-wages')){
+     response={data:[{employeeId:employee,payDate:'2026-10-09',knownRecordedGrossCents:0,hasLaterPayments:false,reviewRequired:true,priorSocialSecurityWagesCents:0,priorMedicareWagesCents:0,priorFutaWagesCents:0,priorOhioUiWagesCents:0}]};
+   }
    else if(path.endsWith('/payroll/runs/'+payrollId+'/tax/openings')){
      if(request.method()==='POST'){
        const input=JSON.parse(request.postData()||'{}');
@@ -482,11 +497,12 @@ async function run(){
   if(payrollPosts!==1)throw new Error('Native payroll must not post a second Books journal');
   console.log('PASS: internal native earnings, voluntary deductions, approval and disabled tax/payment finalization');
   await page.getByRole('link',{name:'Tax Withholding'}).click();
-  await page.getByRole('heading',{name:'2026 Payroll Tax Withholding'}).waitFor({timeout:10000});
+  await page.getByRole('heading',{name:'Payroll Tax Withholding'}).waitFor({timeout:10000});
   await page.getByRole('combobox',{name:'Tax payroll register'}).selectOption(payrollId);
   await page.getByLabel('Actual Pay Date',{exact:true}).fill('2026-10-09');
   await page.locator('.payroll-tax-form').first().getByRole('combobox',{name:'Employee'}).selectOption(employee);
   await page.getByLabel('Tax Election Effective Date').fill('2026-09-28');
+  await page.getByLabel('Signed W-4 Form Year').fill('2026');
   await page.getByLabel('Ohio IT-4 Exemptions').fill('1');
   await page.getByRole('checkbox',{name:'Signed federal W-4 is on file',exact:false}).check();
   await page.getByRole('checkbox',{name:'Signed Ohio IT-4 is on file',exact:false}).check();
@@ -499,6 +515,8 @@ async function run(){
   if(taxElections.length!==1||taxElections[0].ohioIt4Exemptions!==1)
     throw new Error('Signed tax-election form failed to save with correct Ohio exemptions');
   await page.locator('.payroll-tax-form').nth(1).getByRole('combobox',{name:'Employee'}).selectOption(employee);
+  await page.getByRole('button',{name:'Load Known Paid Wage Minimums'}).click();
+  await page.getByText('Known Pioneer-recorded wage minimums loaded.',{exact:false}).waitFor();
   await page.getByRole('checkbox',{name:'These are only this legal employer',exact:false}).check();
   await page.getByRole('checkbox',{name:'I reconciled all four prior wage totals against actual payroll records'}).check();
   await page.getByRole('textbox',{name:'Prior Wage Evidence Reference'}).fill(
@@ -581,6 +599,17 @@ async function run(){
   const downloading=page.waitForEvent('download');
   await page.getByRole('button',{name:'Download Printable Statement'}).click();
   if((await downloading).suggestedFilename()!=='pay-statement.html')throw new Error('Statement download failed');
+  await page.getByRole('button',{name:'Review Books Settlement',exact:true}).click();
+  await page.getByRole('heading',{name:'Review Books Settlement · Worker One'}).waitFor();
+  if(!await page.getByRole('button',{name:'Post Reviewed Settlement to Books'}).isDisabled())throw new Error('Settlement permitted without account and review evidence');
+  await page.getByLabel('Actual net wages paid',{exact:true}).selectOption('cash-account');
+  await page.getByLabel('Federal income, Social Security and Medicare payable',{exact:true}).selectOption('tax-account');
+  await page.getByLabel('I verified the actual payment account',{exact:false}).check();
+  await page.getByLabel('I verified this payment and employer taxes',{exact:false}).check();
+  await page.getByLabel('Reconciliation Evidence',{exact:true}).fill('Reviewed bank transaction and posted wage accrual');
+  await page.getByRole('button',{name:'Post Reviewed Settlement to Books'}).click();
+  await page.getByText('Books Settlement: Posted',{exact:false}).waitFor();
+  if(recordedPayments[0].booksSettlementStatus!=='posted')throw new Error('Reviewed settlement not posted');
   await page.getByLabel('Activity',{exact:true}).selectOption('remittance');
   await page.getByLabel('Form or Tax Type').fill('941 Deposit');
   await page.getByLabel('Period Start',{exact:true}).fill('2026-10-01');

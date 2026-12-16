@@ -27,7 +27,7 @@ export default function PayrollSettlement({base,paymentId,onClose,onPosted}){
     <tr><th>Total</th><th>{money(data.lines.reduce((n,l)=>n+l.debitCents,0))}</th><th>{money(data.lines.reduce((n,l)=>n+l.creditCents,0))}</th></tr></tbody></table>
     {data.canPost&&<>
      {data.lines.map(l=>l.fixedAccountId?<p key={l.role}>{l.label}: {data.accounts.find(a=>a.id===l.fixedAccountId)?.name||'Original payroll payable'}</p>:
-     <label key={l.role}>{l.label}<select required disabled={busy} value={mapping[l.role]||''} onChange={e=>setMapping(m=>({...m,[l.role]:e.target.value}))}>
+     <label key={l.role}>{l.label}<select aria-label={l.label} required disabled={busy} value={mapping[l.role]||''} onChange={e=>setMapping(m=>({...m,[l.role]:e.target.value}))}>
       <option value="">Select {l.accountType} account</option>{data.accounts.filter(a=>a.accountType===l.accountType).map(a=><option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}</select></label>)}
      <label><input type="checkbox" checked={verifiedAccounts} disabled={busy} onChange={e=>setVerifiedAccounts(e.target.checked)}/> I verified the actual payment account, employer payroll expense and each tax liability account against Books.</label>
      <label><input type="checkbox" checked={verifiedNotAlreadyPosted} disabled={busy} onChange={e=>setVerifiedNotAlreadyPosted(e.target.checked)}/> I verified this payment and employer taxes have not already been posted manually or through another process.</label>

@@ -110,6 +110,7 @@ async function run(){
      hourlyCents:3600,regularSeconds:13500,overtimeSeconds:0,
      regularCents:13500,overtimeCents:0,grossCents:13500}],
  });
+  let annualPacket=null;
   page.on('pageerror',e=>errors.push(e.stack||e.message));
   await page.route('https://api.pioneerlegacyworks.com/**',async route=>{
    const request=route.request(),path=new URL(request.url()).pathname;
@@ -148,12 +149,22 @@ async function run(){
     if(request.method()==='POST'){
      const input=JSON.parse(request.postData());
      if(!input.allWagesIncluded||!input.depositsReconciled||input.ein!=='123456789')throw new Error('Filing must retain employer and reconciliation inputs');
-     filingPacket={id:'filing-one',quarter:4,employerName:'Test Employer',status:'draft',stale:false,periodClosed:false,blockers:[],inputs:input,
+     filingPacket={id:'filing-one',year:input.year,tax_year:input.year,quarter:input.quarter,employerName:'Test Employer',status:'draft',stale:false,periodClosed:false,blockers:[],inputs:input,
       created_at:'2026-10-12T12:00:00Z',figures:{lines:{line2:13500,line3:0,line5e:2066,line7:0,line12:2066,line13:0,line14:2066,line15:0},monthly:[{month:'2026-10',federalLiability:2066,ohio:196,toledo:338,districts:{}}],withholdingByPayday:{'2026-10-09':{ohio:196,toledo:338,districts:{}}}},externalRecords:[],annualNote:'Annual returns are not generated.',stateLocalNote:'Worksheet only.'};
      response={data:filingPacket};
     }else response={data:filingPacket?[filingPacket]:[]};
    }
    else if(path.endsWith('/payroll/filings/filing-one'))response={data:filingPacket};
+   else if(path.endsWith('/payroll/annual/context'))response={data:{year:2026,employerName:'Test Employer',paymentCount:1,persons:[{personKey:employee,name:'Worker One',overtimeGross:0}]}};
+   else if(path.endsWith('/payroll/annual')){
+    if(request.method()==='POST'){
+     const input=JSON.parse(request.postData());if(!input.allWagesIncluded||!input.ordinaryOhioToledoPayroll||!input.identityAndWageClassificationVerified||input.year!==2026)throw Error('Annual worksheet lacks required attestations');
+     const w3={box1:13500,box2:0,box3:13500,box4:837,box5:13500,box6:196,box16:13500,box17:196,toledoWages:13500,toledoTax:338};
+     annualPacket={id:'annual-one',year:2026,tax_year:2026,employerName:'Test Employer',status:'draft',stale:false,periodClosed:false,blockers:[],created_at:'2026-10-12T12:00:00Z',conditions:'Not an official return.',scope:'Ordinary payroll',figures:{w3,people:[{personKey:employee,name:'Worker One',boxes:w3,districts:{},qualifiedOvertimeCents:0,futaWages:13500,ohioUiWages:13500}],qualifiedOvertimeTotalCents:0,futa:{taxableWages:13500,taxAtFullCreditCents:81},quarters:[{quarter:4,gross:13500}]},futaRecordedDepositCents:0};
+     response={data:annualPacket};
+    }else response={data:annualPacket?[annualPacket]:[]};
+   }
+   else if(path.endsWith('/payroll/annual/annual-one'))response={data:annualPacket};
    else if(path.endsWith('/payroll/payments'))response={data:recordedPayments};
    else if(path.endsWith('/payroll/tax/external-records')){
     if(request.method()==='POST'){
@@ -638,6 +649,19 @@ async function run(){
   const worksheetDownload=page.waitForEvent('download');
   await page.getByRole('button',{name:'Download Preparation Worksheet',exact:true}).click();
   if(!(await worksheetDownload).suggestedFilename().endsWith('.csv'))throw new Error('Filing worksheet download failed');
+  const annual=page.locator('section').filter({has:page.getByRole('heading',{name:'Annual Payroll Preparation',exact:true})}).last();
+  await annual.getByRole('heading',{name:'Annual Payroll Preparation'}).waitFor();
+  if(!await annual.getByRole('button',{name:'Prepare Annual Worksheet'}).isDisabled())throw Error('Annual packet enabled without verified inputs');
+  for(const name of ['All paid wages','Ordinary Ohio-resident','Employee legal identity','Full FUTA credit'])await annual.getByLabel(name,{exact:false}).check();
+  await annual.getByLabel('Review Evidence Reference',{exact:true}).fill('Reconciled annual payroll evidence');
+  await annual.getByRole('button',{name:'Prepare Annual Worksheet'}).click();
+  await annual.getByText('Year still open — planning draft only.').waitFor();
+  if(!await annual.getByRole('button',{name:'Mark Reviewed',exact:true}).isDisabled())throw Error('Open annual year permitted review');
+  const annualDownload=page.waitForEvent('download');await annual.getByRole('button',{name:'Download Annual CSV Worksheet',exact:true}).click();
+  if(!(await annualDownload).suggestedFilename().endsWith('.csv'))throw new Error('Annual worksheet download failed');
+  await page.getByLabel('Quarterly Tax Year').selectOption('2027');await page.getByLabel('Filing Quarter').selectOption('2');
+  await page.getByText('Use the pay period including June 12',{exact:false}).waitFor();
+  console.log('PASS: Annual worksheet attestations, draft review lock, CSV export and 2027 Q2 selection');
   await page.reload({waitUntil:'domcontentloaded'});
   await page.getByRole('heading',{name:'Tax Return Preparation'}).waitFor();
   if(!page.url().endsWith('/payroll/filings'))throw new Error('Filing deep link lost');
@@ -651,3 +675,4 @@ async function run(){
  }
 }
 run().then(()=>process.exit(0)).catch(e=>{console.error(e.stack);process.exit(1);});
+

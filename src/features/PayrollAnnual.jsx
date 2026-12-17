@@ -8,7 +8,7 @@ export default function PayrollAnnual({businessUnitId}){
  const base='/api/admin/business-units/'+businessUnitId+'/payroll/annual';
  const [year,setYear]=useState(2026),[form,setForm]=useState(initial),[context,setContext]=useState(null),[packets,setPackets]=useState([]),[detail,setDetail]=useState(null),[ot,setOt]=useState({}),[busy,setBusy]=useState(false),[error,setError]=useState(''),[confirmed,setConfirmed]=useState(false);
  const set=(k,v)=>setForm(f=>({...f,[k]:v}));
- useEffect(()=>{let active=true;setContext(null);setOt({});setForm(initial());setError('');Promise.all([apiRequest(base+'/context?year='+year),apiRequest(base)]).then(([c,p])=>{if(active){setContext(c.data);setPackets(p.data);}}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;};},[base,year]);
+ useEffect(()=>{let active=true;setContext(null);setOt({});setForm(initial());setError('');Promise.all([apiRequest(base+'/context?year='+year),apiRequest(base)]).then(([c,p])=>{if(active){if(!c.data||!Array.isArray(c.data.persons)||!Array.isArray(p.data))throw Error('Annual payroll context is unavailable. Refresh or verify backend access.');setContext(c.data);setPackets(p.data);}}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;};},[base,year]);
  async function act(fn){setBusy(true);setError('');try{await fn();}catch(e){setError(e.message);}finally{setBusy(false);}}
  async function open(id){setConfirmed(false);setDetail((await apiRequest(base+'/'+id)).data);}
  async function prepare(e){e.preventDefault();await act(async()=>{
@@ -30,7 +30,7 @@ export default function PayrollAnnual({businessUnitId}){
  return <section className="payroll-filings"><h2>Annual Payroll Preparation</h2><p>Employer-wide year-end W-2/W-3, Form 940 and Ohio/Toledo reconciliation worksheets. No SSNs or official returns are generated; use the verified figures with current agency forms.</p>
  {error&&<p role="alert">{error}</p>}
  <form className="payment-form" onSubmit={prepare}>
- <label>Tax Year<select value={year} onChange={e=>setYear(Number(e.target.value))} disabled={busy}><option>2026</option><option>2027</option></select></label>
+ <label>Tax Year<select aria-label="Annual Tax Year" value={year} onChange={e=>setYear(Number(e.target.value))} disabled={busy}><option>2026</option><option>2027</option></select></label>
  {context&&<><p>{context.employerName} · {context.paymentCount} recorded payments</p>
  {Object.entries(checks).map(([k,v])=><label key={k}><input type="checkbox" checked={form[k]} onChange={e=>set(k,e.target.checked)}/>{v}</label>)}
  <label><input type="checkbox" checked={form.futaFullCreditVerified} onChange={e=>set('futaFullCreditVerified',e.target.checked)}/> Full FUTA credit, timely state contributions and no credit reduction verified.</label>

@@ -67,7 +67,7 @@ export default function PayrollTax({businessUnitId,employees=[]}){
  const current=taxes.find(x=>x.runId===runId&&x.status!=='void');
  const selectedPayDate=detail?.payDate||payDate;
  const payYear=selectedPayDate.slice(0,4)||'pay-date year';
- const candidate=payYear==='2027';
+ const candidate=payYear==='2027'&&(!detail?.taxRuleVersion||detail.taxRuleVersion.includes('candidate'));
  const openingsForRun=openings.filter(o=>o.payDate===(detail?.payDate||payDate));
  const reload=useCallback(async()=>{
   const [r,n,t,e]=await Promise.all([
@@ -243,7 +243,7 @@ export default function PayrollTax({businessUnitId,employees=[]}){
    2026 federal, FICA, Ohio withholding effective August 1, Toledo, and verified
    traditional and earned-income school districts are supported for weekly/biweekly registers.
    All employees must reside in Ohio and all work must be Toledo-taxable.
-   2026 paydays are supported from August onwards. 2027 is a gated, draft-only review candidate: approval and payment recording are blocked. Employer FUTA and Ohio unemployment costs require current-year verified rates and wage history. No bank payment, deposit, or tax filing is initiated here.
+   2026 paydays are supported from August onwards. 2027 uses separately gated rules: candidate drafts cannot be approved; reviewed release drafts require backend activation. Employer FUTA and Ohio unemployment costs require current-year verified rates and wage history. No bank payment, deposit, or tax filing is initiated here.
    Projected net is NOT a final payable amount.
   </p>
   {error&&<p role="alert" className="form-error section-error">{error}</p>}
@@ -276,7 +276,7 @@ export default function PayrollTax({businessUnitId,employees=[]}){
      max="2027-12-31" value={current?(detail?.payDate||''):payDate} disabled={!!current||readOnly}
      onChange={e=>{setPayDate(e.target.value);setOpening(emptyOpening());setKnownMinimum(null);setRatesVerified(false);setRegularVerified(false);setReimbursementReview(false);setOhioUiRate('');setFutaRate('');setEmployerEvidence('');}}/>
    </label>
-   {candidate&&<p className="payroll-caution">2027 candidate: draft preview only when enabled by the backend; not approved or payable.</p>}
+   {candidate&&<p className="payroll-caution">2027 previews require backend activation; candidate snapshots are never approved or payable.</p>}
    {current&&!detail?.payDate&&<p>Older calculations have no verified payday. Void an older draft and prepare it again.</p>}
   </div>}
   {chosen&&<div className="management-card payroll-tax-step">
@@ -530,7 +530,7 @@ export default function PayrollTax({businessUnitId,employees=[]}){
     government return is submitted by approving this page.
    </p>
    <p>Payday: <strong>{detail.payDate||'Not recorded (legacy estimate)'}</strong> · Rules: {detail.taxRuleVersion||'Legacy'}</p>
-   {candidate&&<p className="payroll-caution">2027 candidate draft. Approval remains disabled pending independent production-rule validation. Void this draft before recalculating with released rules.</p>}
+   {candidate&&<p className="payroll-caution">2027 candidate draft. Approval remains disabled unless a new release-rule draft is prepared after backend activation. Void this draft before recalculating with released rules.</p>}
    <div className="payroll-tax-totals">
     <TaxAmount label="Gross Wages" value={detail.grossCents}/>
     <TaxAmount label="Federal Income" value={detail.federalIncomeCents}/>

@@ -279,7 +279,7 @@ export default function PayrollTax({businessUnitId,employees=[]}){
    {candidate&&<p className="payroll-caution">2027 previews require backend activation; candidate snapshots are never approved or payable.</p>}
    {current&&!detail?.payDate&&<p>Older calculations have no verified payday. Void an older draft and prepare it again.</p>}
   </div>}
-  {chosen&&<div className="management-card payroll-tax-step">
+  {<div className="management-card payroll-tax-step">
    <h3>2. Record Verified Employee Tax Elections</h3>
    <p className="table-secondary">Transcribe only from an employee's signed federal
     W-4 and Ohio IT-4 maintained in secure personnel records. This is NOT an
@@ -398,8 +398,8 @@ export default function PayrollTax({businessUnitId,employees=[]}){
     <thead><tr><th>Employee</th><th>Effective</th><th>W-4</th>
      <th>Ohio Exemptions</th><th>School District</th></tr></thead>
     <tbody>{elections.map(e=><tr key={e.id}><td>{e.employeeName}</td>
-     <td>{e.effectiveOn}</td><td>{e.federalStatus}</td>
-     <td>{e.ohioIt4Exemptions}</td>
+     <td>{e.effectiveOn}</td><td>{e.federalDefault?'Default single':e.federalStatus}</td>
+     <td>{e.ohioDefault?'Default zero':e.ohioIt4Exemptions}</td>
      <td>{e.schoolDistrictCode==='none'?'None (verified)':e.schoolDistrictCode}</td>
     </tr>)}</tbody>
    </table></div>}

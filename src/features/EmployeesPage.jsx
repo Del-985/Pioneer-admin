@@ -1,3 +1,4 @@
+import Onboarding from '../Onboarding.jsx';
 import { useCallback, useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useCompany } from '../context/CompanyContext.jsx';
@@ -18,6 +19,7 @@ const toNullable = (value) => (value?.trim() ? value.trim() : null);
 export function EmployeesPage() {
   const { selectedCompany } = useCompany();
   const businessUnitId = selectedCompany?.id;
+  const [person,selectPerson]=useState(()=>new URLSearchParams(window.location.search).get('onboarding'));
   const [employees, setEmployees] = useState([]);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('');
@@ -102,10 +104,17 @@ export function EmployeesPage() {
   }
   async function changeStatus(employee, status) {
     if (status === 'terminated' && !window.confirm(`Terminate ${employee.displayName}? Verify the termination date, approve all hours, and resolve future leave requests. The next payroll period covering the separation date will automatically include accrued PTO and sick-leave payouts. Login sessions are not revoked automatically.`)) return;
+    const dates={};
+    if(employee.status==='terminated'&&status!=='terminated'){
+      if(window.confirm('Is this a new hire period? Choose Cancel to correct a mistaken termination.')){
+       dates.hireDate=window.prompt('New start date (YYYY-MM-DD)');if(!dates.hireDate)return;
+      }else{if(!window.confirm('Undo the termination without opening a new hire period?'))return;dates.terminationDate=null;}
+    }
+    if(status==='terminated'){dates.terminationDate=window.prompt('Last day worked (YYYY-MM-DD)');if(!dates.terminationDate)return;}
     setBusy(employee.id); setError(''); setSuccess('');
     try {
       await apiRequest(`/api/admin/business-units/${businessUnitId}/employees/${employee.id}`, {
-        method: 'PATCH', body: JSON.stringify({ status }),
+        method: 'PATCH', body: JSON.stringify({ status,...dates }),
       });
       setSuccess(`${employee.displayName} is now ${status}.`);
       await load();
@@ -147,7 +156,7 @@ export function EmployeesPage() {
             <label className="field-label">Phone<input maxLength={80} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></label>
             <label className="field-label">Employee number<input maxLength={80} value={form.employeeNumber} onChange={(e) => setForm({ ...form, employeeNumber: e.target.value })} /></label>
             <label className="field-label">Job title<input maxLength={160} value={form.jobTitle} onChange={(e) => setForm({ ...form, jobTitle: e.target.value })} /></label>
-            <label className="field-label">Hire date<input type="date" value={form.hireDate} onChange={(e) => setForm({ ...form, hireDate: e.target.value })} /></label>
+            <label className="field-label">Hire date<input required type="date" value={form.hireDate} onChange={(e) => setForm({ ...form, hireDate: e.target.value })} /></label>
           </div>
           <label className="field-label">Internal notes<textarea maxLength={5000} rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></label>
           <div className="row-button-group management-form-actions">
@@ -164,6 +173,7 @@ export function EmployeesPage() {
           onSaved={handleRateSaved}
         />
       )}
+      {person&&employees.some(e=>e.id===person)&&<div id="hire-panel"><button className="secondary-button" onClick={()=>selectPerson(null)}>Back to Directory</button><Onboarding key={businessUnitId+person} unit={businessUnitId} employee={person}/></div>}
       <div className="schedule-toolbar employee-toolbar">
         <div className="schedule-toolbar-actions employee-toolbar-actions">
           <label className="filter-field schedule-filter employee-filter"><span>Status</span>
@@ -200,6 +210,7 @@ export function EmployeesPage() {
                   </td>
                   <td className="employee-actions-cell">
                     <div className="employee-row-actions">
+                      <button className="secondary-button compact-button" onClick={()=>{closeEditor();selectPerson(employee.id);requestAnimationFrame(()=>document.getElementById('hire-panel')?.scrollIntoView())}}>Onboarding</button>
                       <button className="secondary-button compact-button" type="button" disabled={!!busy} onClick={() => openEdit(employee)}>Edit</button>
                       {employee.status === 'active' && !!employee.email && (
                         <button className="secondary-button compact-button employee-account-button" type="button" disabled={!!busy}

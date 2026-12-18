@@ -47,7 +47,7 @@ export default function PayrollFilings({businessUnitId}){
   saveFile(rows.map(r=>r.map(esc).join(',')).join('\r\n'),'text/csv;charset=utf-8','Payroll-Filing-Preparation-'+d.year+'-Q'+d.quarter+'.csv');
  });}
  return <div className="payroll-filings"><h2>Tax Return Preparation</h2><p>Prepare an unsigned federal Form 941 and state/local withholding schedules for your own submission. This combines all businesses under the selected legal employer. Access requires legal-entity or platform administration.</p>
- <p>Supported: 2026 Q3–Q4 unsigned Form 941; all 2027 quarters as preparation worksheets. Ordinary payroll, original returns and monthly federal depositors only. Ohio and Toledo exports are preparation worksheets. Annual payroll preparation is below; official annual returns, W-2 forms and Schedule B are not generated.</p>
+ <p>Supported: 2026 Q3–Q4 unsigned Form 941; all 2027 quarters as preparation worksheets. Ordinary payroll, original returns and monthly federal depositors only. Ohio and Toledo exports are preparation worksheets. Annual payroll preparation is below; official annual PDF forms are available for eligible reviewed packets; Schedule B is not generated.</p>
  {error&&<p role="alert" className="form-error">{error}</p>}
  {context&&<><p><strong>{context.employerName}</strong> · {context.units.map(u=>u.name).join(', ')} · {context.paymentCount} recorded payments in this quarter.</p>
  <form onSubmit={prepare} className="payment-form">

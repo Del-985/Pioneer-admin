@@ -1,5 +1,6 @@
 import {useEffect,useState} from 'react';
 import {apiRequest} from '../lib/api.js';
+import PayrollOfficialForms from './PayrollOfficialForms.jsx';
 const dollar=n=>n==null?'Needs review':(Number(n)/100).toLocaleString('en-US',{style:'currency',currency:'USD'});
 const checks={allWagesIncluded:'All paid wages for every business of this employer, including any outside payroll, are reconciled.',ordinaryOhioToledoPayroll:'Ordinary Ohio-resident, Toledo-workplace cash wages only; no special compensation or credits.',identityAndWageClassificationVerified:'Employee legal identity, wage classification, W-2 box treatment and state/local assignments verified.'};
 const initial=()=>({allWagesIncluded:false,ordinaryOhioToledoPayroll:false,identityAndWageClassificationVerified:false,futaFullCreditVerified:false,reviewReference:''});
@@ -27,7 +28,7 @@ export default function PayrollAnnual({businessUnitId}){
   const url=URL.createObjectURL(new Blob([rows.map(r=>r.map(escapeCsv).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='Pioneer-Annual-Payroll-'+d.year+'-worksheet.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  });}
  const labels={box1:'W-2 Box 1 — Federal wages',box2:'Box 2 — Federal withholding',box3:'Box 3 — Social Security wages',box4:'Box 4 — Social Security withholding',box5:'Box 5 — Medicare wages',box6:'Box 6 — Medicare withholding',box16:'Box 16 — Ohio wages',box17:'Box 17 — Ohio withholding',toledoWages:'Toledo wages',toledoTax:'Toledo withholding'};
- return <section className="payroll-filings"><h2>Annual Payroll Preparation</h2><p>Employer-wide year-end W-2/W-3, Form 940 and Ohio/Toledo reconciliation worksheets. No SSNs or official returns are generated; use the verified figures with current agency forms.</p>
+ return <section className="payroll-filings"><h2>Annual Payroll Preparation</h2><p>Employer-wide year-end W-2/W-3, Form 940 and Ohio/Toledo reconciliation worksheets. Review and reconcile the annual worksheet before producing official tax-year PDF forms. SSNs are entered only for individual W-2 downloads.</p>
  {error&&<p role="alert">{error}</p>}
  <form className="payment-form" onSubmit={prepare}>
  <label>Tax Year<select aria-label="Annual Tax Year" value={year} onChange={e=>setYear(Number(e.target.value))} disabled={busy}><option>2026</option><option>2027</option></select></label>
@@ -45,6 +46,6 @@ export default function PayrollAnnual({businessUnitId}){
  <h4>FUTA Preparation</h4><p>Taxable wages {dollar(detail.figures.futa.taxableWages)} · Full-credit illustration {dollar(detail.figures.futa.taxAtFullCreditCents)} · Recorded deposits {dollar(detail.futaRecordedDepositCents)}. Verify credit and quarterly deposit obligations separately.</p>
  <p>{detail.conditions}</p><button disabled={busy||detail.stale} onClick={save}>Download Annual CSV Worksheet</button>
  <label><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> I reviewed the complete annual worksheet against independent records.</label>
- <button disabled={busy||!confirmed||detail.stale||!detail.periodClosed||detail.blockers.length>0||detail.status==='reviewed'} onClick={()=>act(async()=>{await apiRequest(base+'/'+detail.id+'/review',{method:'POST',body:JSON.stringify({reviewed:true})});await open(detail.id);setPackets((await apiRequest(base)).data);})}>Mark Reviewed</button></article>}
+ <button disabled={busy||!confirmed||detail.stale||!detail.periodClosed||detail.blockers.length>0||detail.status==='reviewed'} onClick={()=>act(async()=>{await apiRequest(base+'/'+detail.id+'/review',{method:'POST',body:JSON.stringify({reviewed:true})});await open(detail.id);setPackets((await apiRequest(base)).data);})}>Mark Reviewed</button><PayrollOfficialForms key={detail.id} base={base} detail={detail}/></article>}
  </section>;
 }
